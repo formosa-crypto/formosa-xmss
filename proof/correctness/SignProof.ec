@@ -81,8 +81,9 @@ lemma sign_correct (_sk : xmss_sk, _sm_ptr _smlen_ptr _m_ptr _mlen : W64.t) :
       disjoint_ptr (to_uint _smlen_ptr) 8
                    (to_uint _m_ptr) (to_uint _mlen) /\
 
-      0 <= to_uint sk{2}.`idx < 2^XMSS_FULL_HEIGHT - 1 
-     (* ensures that the maximum number of signatures was not yet reached *)
+      0 <= to_uint sk{2}.`idx < 2^XMSS_FULL_HEIGHT
+     (* ensures that the maximum number of signatures was not yet reached:
+        all the 2^h indices 0, ..., 2^h - 1 can be used to sign *)
       ==>
       res{1}.`1 = DecodeSkNoOID res{2}.`2 /\
       res{2}.`1 = EncodeSignature  (load_buf Glob.mem{1} _sm_ptr XMSS_SIG_BYTES)
@@ -116,7 +117,7 @@ seq 11 0 : (
 
   disjoint_ptr (to_uint smlen_ptr{1}) 8 (to_uint m_ptr{1}) (to_uint mlen{1}) /\
 
-  0 <= to_uint sk{2}.`Types.idx  < 1048575
+  0 <= to_uint sk{2}.`Types.idx  < 1048576
 ); first by auto.
 
 seq 2 0 : (
@@ -190,11 +191,13 @@ seq 1 0 : (#pre /\ to_list idx_bytes{1} = EncodeIdx sk{2}.`idx).
  
 seq 1 0 : (#pre /\ to_uint idx{1} = to_uint sk{2}.`Types.idx).
   + ecall {1} (bytes_to_ull_correct idx_bytes{1} sk{2}.`Types.idx).
-    auto => /> &1 &2 22? ->.
-    split => [/# | ? result ->].
+    auto => /> &1 &2 22? -> result ->.
     by rewrite EncodeIdxK; first by rewrite /XMSS_FULL_HEIGHT /#.   
 
-rcondf {1} 1; first by auto => /> *; rewrite uleE of_uintK /(`<<`) /= /#.
+(* r <- -2, which is overwritten when signing succeeds *)
+seq 1 0 : #pre; first by auto.
+
+rcondf {1} 1; first by auto => /> *; rewrite ultE of_uintK /(`<<`) /= /#.
 rcondt {1} 1; first by auto => /> *; rewrite eq_sym; apply W8.WRingA.oner_neq0.
  
 seq 25 13 : (
@@ -245,7 +248,7 @@ seq 0 0 : (
   #pre /\
   idx{2} = DecodeIdx (to_list idx_bytes{1}) /\
   sub signature{1} 0 XMSS_INDEX_BYTES = EncodeIdx idx{2}
-); first by auto => /> &1 &2 22? -> ? ->; rewrite EncodeIdxK2. 
+); first by auto => /> &1 &2 22? -> ? ->; rewrite EncodeIdxK. 
 
 seq 2 0 : (
    #pre /\ 
@@ -273,13 +276,13 @@ seq 1 0 : (#pre /\ to_list aux_0{1} = EncodeIdx idx_new{2}).
   
 seq 1 1 : (  
     #{/~0 <= to_uint sk{2}.`Types.idx}
-     {/~to_uint sk{2}.`Types.idx < 1048575}
+     {/~to_uint sk{2}.`Types.idx < 1048576}
      {/~idx{2} = sk{2}.`Types.idx}
      {/~to_uint idx{1} = to_uint sk{2}.`Types.idx}
      {/~to_list idx_bytes{1} = EncodeIdx sk{2}.`Types.idx}pre /\
      
      1 <= to_uint sk{2}.`Types.idx /\
-       to_uint sk{2}.`Types.idx <= 1048575 /\ 
+       to_uint sk{2}.`Types.idx <= 1048576 /\ 
 
      idx{2} = sk{2}.`Types.idx - W32.one /\
      to_uint idx{1} = to_uint sk{2}.`Types.idx - 1 /\
@@ -338,7 +341,7 @@ seq 1 1 : (
             congr.
             rewrite (nth_toByte_W64toBytes (sk{2}.`Types.idx - W32.one) idx{1}) //. 
             rewrite H27; smt(@W32 pow2_32).
-            congr; rewrite H29 EncodeIdxK2 //.
+            congr; rewrite H29 EncodeIdxK //.
             rewrite /XMSS_FULL_HEIGHT /=; smt(@W32 pow2_32).
 
       apply (eq_from_nth witness); first by rewrite NBytes.valP n_val /toByte size_rev size_mkseq 1:/# /#. 
@@ -352,7 +355,7 @@ seq 1 1 : (
       congr.
       rewrite (nth_toByte_W64toBytes (sk{2}.`Types.idx - W32.one) idx{1}) //. 
          * rewrite H27 to_uintB ?of_uintK ?uleE /#.
-         * congr; rewrite H29 EncodeIdxK2 // /XMSS_FULL_HEIGHT /= to_uintB ?of_uintK ?uleE /#.
+         * congr; rewrite H29 EncodeIdxK // /XMSS_FULL_HEIGHT /= to_uintB ?of_uintK ?uleE /#.
  
 seq 1 0 : (
     #pre /\ 
@@ -447,7 +450,7 @@ load_buf Glob.mem{1} (sm_ptr{1} + (of_int 4963)%W64) (to_uint mlen{1}) = Msg_t.v
 sub signature{1} 0 XMSS_INDEX_BYTES = to_list idx_bytes{1} /\
 to_list idx_bytes{1} = EncodeIdx (sk{2}.`Types.idx - W32.one) /\
 to_list aux_0{1} = EncodeIdx idx_new{2} /\
-1 <= to_uint sk{2}.`Types.idx <= 1048575 /\
+1 <= to_uint sk{2}.`Types.idx <= 1048576 /\
 idx{2} = sk{2}.`Types.idx - W32.one /\
 to_uint idx{1} = to_uint sk{2}.`Types.idx - 1 /\
 to_list index_bytes{1} = NBytes.val idx_bytes{2} /\
@@ -492,7 +495,7 @@ seq 1 1 : (
   sub signature{1} 0 XMSS_INDEX_BYTES = to_list idx_bytes{1} /\
   to_list idx_bytes{1} = EncodeIdx (sk{2}.`Types.idx - W32.one) /\
   to_list aux_0{1} = EncodeIdx idx_new{2} /\
-  (1 <= to_uint sk{2}.`Types.idx && to_uint sk{2}.`Types.idx <= 1048575) /\
+  (1 <= to_uint sk{2}.`Types.idx && to_uint sk{2}.`Types.idx <= 1048576) /\
   idx{2} = sk{2}.`Types.idx - W32.one /\
   to_uint idx{1} = to_uint sk{2}.`Types.idx - 1 /\
   to_list index_bytes{1} = NBytes.val idx_bytes{2} /\
@@ -725,7 +728,7 @@ while (
 
    to_list idx_bytes{1} = EncodeIdx (sk{2}.`Types.idx - W32.one) /\
 
-   1 <= to_uint sk{2}.`Types.idx <= 1048575 /\
+   1 <= to_uint sk{2}.`Types.idx <= 1048576 /\
    idx{2} = sk{2}.`Types.idx - W32.one /\
    to_uint idx{1} = to_uint sk{2}.`Types.idx - 1 /\
    to_list index_bytes{1} = NBytes.val idx_bytes{2} /\
@@ -769,7 +772,7 @@ do split; 1,2: by smt().
              + rewrite -H41.
                apply (eq_from_nth witness); rewrite size_sub_list ?size_sub // /XMSS_INDEX_BYTES => i?.
                by rewrite nth_sub // nth_sub_list.
-          rewrite H18 EncodeIdxK2 // /XMSS_FULL_HEIGHT to_uintB /= ?uleE ?of_uintK /#.
+          rewrite H18 EncodeIdxK // /XMSS_FULL_HEIGHT to_uintB /= ?uleE ?of_uintK /#.
 
         * rewrite H46; apply nbytes_eq; rewrite -H42.    
           rewrite /EncodeSignature => />.
@@ -840,10 +843,6 @@ seq 1 1 : (
       auto => /> &1 &2 40? -> -> *.
       by rewrite !NBytes.valKd h_val d_val.
 
-seq 1 1 : #pre.
-    + auto => /> *.
-      rewrite h_val d_val /= to_uint_shr of_uintK //= to_uint_shr //= /#. 
- 
 seq 2 1 : #pre.
     + auto => /> *.
       rewrite h_val d_val /=.
@@ -851,6 +850,10 @@ seq 2 1 : #pre.
       rewrite andwC; congr; first by smt(@W32 pow2_32).
       by rewrite /(`<<`) /=.
        
+seq 1 1 : #pre.
+    + auto => /> *.
+      rewrite h_val d_val /= to_uint_shr of_uintK //= to_uint_shr //= /#.
+
 seq 3 2 : #pre. 
     + inline {1}; auto => /> &1 &2 *.
       rewrite /set_ots_addr /set_tree_addr /set_layer_addr.
