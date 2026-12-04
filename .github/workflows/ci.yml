@@ -135,8 +135,8 @@ jobs:
       - name: Test sign
         run: docker run --rm jasmin-xmss:${{ github.sha }} make -C test/xmss/ test_sign
 
-      # - name: Test verify
-      #   run: docker run --rm jasmin-xmss:${{ github.sha }} make -C test/xmss/ test_verify
+      - name: Test verify
+        run: docker run --rm jasmin-xmss:${{ github.sha }} make -C test/xmss/ test_verify
 
   check_proofs:
     needs: build_image
